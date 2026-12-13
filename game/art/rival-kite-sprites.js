@@ -1,0 +1,206 @@
+// Rival kites drawn as layered vector shapes with painted faces, rim light, ribbon tails and strings;
+// elites get a pulsing purple aura, Champion bosses a gold one.
+import { ctx, INK } from '../render/canvas-kit.js';
+
+function poly(points) {
+  ctx.beginPath();
+  points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+}
+
+/** Body path for each shape at half-size s; returns where the tail hangs from. */
+const SHAPES = {
+  diamond(s) { poly([[0, -1.2 * s], [0.85 * s, -0.15 * s], [0, 1.2 * s], [-0.85 * s, -0.15 * s]]); return 1.2 * s; },
+  delta(s) { poly([[0, -1.0 * s], [1.15 * s, 0.7 * s], [0, 0.42 * s], [-1.15 * s, 0.7 * s]]); return 0.5 * s; },
+  box(s) { ctx.beginPath(); ctx.rect(-0.65 * s, -1.0 * s, 1.3 * s, 2.0 * s); return 1.0 * s; },
+  bird(s) {
+    ctx.beginPath(); ctx.moveTo(0, -0.35 * s);
+    ctx.quadraticCurveTo(0.7 * s, -1.0 * s, 1.35 * s, -0.55 * s); ctx.quadraticCurveTo(0.8 * s, -0.2 * s, 0.3 * s, 0.25 * s);
+    ctx.lineTo(0.18 * s, 0.9 * s); ctx.lineTo(-0.18 * s, 0.9 * s); ctx.lineTo(-0.3 * s, 0.25 * s);
+    ctx.quadraticCurveTo(-0.8 * s, -0.2 * s, -1.35 * s, -0.55 * s); ctx.quadraticCurveTo(-0.7 * s, -1.0 * s, 0, -0.35 * s); ctx.closePath();
+    return 0.9 * s;
+  },
+  roc(s) { return SHAPES.bird(s * 1.1); },
+  bee(s) { ctx.beginPath(); ctx.ellipse(0, 0.1 * s, 0.62 * s, 0.85 * s, 0, 0, Math.PI * 2); return 0.95 * s; },
+  fish(s) {
+    ctx.beginPath(); ctx.ellipse(0.1 * s, 0, 1.0 * s, 0.55 * s, 0, 0, Math.PI * 2);
+    ctx.moveTo(-0.8 * s, 0); ctx.lineTo(-1.45 * s, -0.55 * s); ctx.lineTo(-1.3 * s, 0); ctx.lineTo(-1.45 * s, 0.55 * s); ctx.closePath();
+    return 0.55 * s;
+  },
+  frog(s) { ctx.beginPath(); ctx.ellipse(0, 0.15 * s, 0.95 * s, 0.75 * s, 0, 0, Math.PI * 2); ctx.moveTo(-0.2 * s, -0.55 * s); ctx.arc(-0.42 * s, -0.55 * s, 0.28 * s, 0, Math.PI * 2); ctx.moveTo(0.7 * s, -0.55 * s); ctx.arc(0.42 * s, -0.55 * s, 0.28 * s, 0, Math.PI * 2); return 0.9 * s; },
+  moth(s) {
+    ctx.beginPath();
+    ctx.ellipse(-0.55 * s, -0.35 * s, 0.65 * s, 0.5 * s, -0.5, 0, Math.PI * 2); ctx.moveTo(1.2 * s, -0.35 * s);
+    ctx.ellipse(0.55 * s, -0.35 * s, 0.65 * s, 0.5 * s, 0.5, 0, Math.PI * 2); ctx.moveTo(-0.05 * s, 0.45 * s);
+    ctx.ellipse(-0.45 * s, 0.45 * s, 0.4 * s, 0.35 * s, 0.4, 0, Math.PI * 2); ctx.moveTo(0.85 * s, 0.45 * s);
+    ctx.ellipse(0.45 * s, 0.45 * s, 0.4 * s, 0.35 * s, -0.4, 0, Math.PI * 2);
+    return 0.8 * s;
+  },
+  crab(s) {
+    ctx.beginPath(); ctx.ellipse(0, 0.1 * s, 0.9 * s, 0.6 * s, 0, 0, Math.PI * 2);
+    ctx.moveTo(-0.8 * s, -0.4 * s); ctx.arc(-1.05 * s, -0.6 * s, 0.32 * s, 0, Math.PI * 2);
+    ctx.moveTo(1.37 * s, -0.6 * s); ctx.arc(1.05 * s, -0.6 * s, 0.32 * s, 0, Math.PI * 2);
+    return 0.7 * s;
+  },
+  owl(s) { poly([[-0.85 * s, -0.95 * s], [-0.45 * s, -0.6 * s], [0.45 * s, -0.6 * s], [0.85 * s, -0.95 * s], [0.9 * s, 0.4 * s], [0, 1.05 * s], [-0.9 * s, 0.4 * s]]); return 1.0 * s; },
+  squid(s) { poly([[0, -1.25 * s], [0.75 * s, 0.1 * s], [0.6 * s, 0.55 * s], [-0.6 * s, 0.55 * s], [-0.75 * s, 0.1 * s]]); return 0.55 * s; },
+  cat(s) { poly([[-0.85 * s, -1.0 * s], [-0.35 * s, -0.62 * s], [0.35 * s, -0.62 * s], [0.85 * s, -1.0 * s], [0.95 * s, 0.6 * s], [0.6 * s, 0.95 * s], [-0.6 * s, 0.95 * s], [-0.95 * s, 0.6 * s]]); return 0.95 * s; },
+  star(s) {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.5 * s : 1.15 * s; const a = -Math.PI / 2 + (i * Math.PI) / 5; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    ctx.closePath();
+    return 0.95 * s;
+  },
+  hex(s) { ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + (i * Math.PI) / 3; ctx.lineTo(Math.cos(a) * 1.05 * s, Math.sin(a) * 1.05 * s); } ctx.closePath(); return 1.05 * s; },
+  serpent(s) { ctx.beginPath(); ctx.ellipse(0, -0.1 * s, 0.85 * s, 0.7 * s, 0, 0, Math.PI * 2); return 0.6 * s; },
+  wheel(s) { ctx.beginPath(); ctx.arc(0, 0, 1.0 * s, 0, Math.PI * 2); return 1.0 * s; },
+  drum(s) { ctx.beginPath(); ctx.ellipse(0, -0.65 * s, 0.9 * s, 0.3 * s, 0, Math.PI, 0); ctx.lineTo(0.9 * s, 0.65 * s); ctx.ellipse(0, 0.65 * s, 0.9 * s, 0.3 * s, 0, 0, Math.PI); ctx.closePath(); return 0.95 * s; },
+  dragon(s) { ctx.beginPath(); ctx.moveTo(-1.0 * s, -0.2 * s); ctx.quadraticCurveTo(-0.9 * s, -1.1 * s, 0, -1.0 * s); ctx.quadraticCurveTo(1.0 * s, -0.9 * s, 1.0 * s, -0.1 * s); ctx.quadraticCurveTo(0.9 * s, 0.85 * s, 0, 0.8 * s); ctx.quadraticCurveTo(-1.0 * s, 0.7 * s, -1.0 * s, -0.2 * s); ctx.closePath(); return 0.8 * s; },
+  queen(s) { poly([[0, -1.3 * s], [0.6 * s, -0.7 * s], [1.3 * s, -0.4 * s], [0.75 * s, 0.25 * s], [0, 1.25 * s], [-0.75 * s, 0.25 * s], [-1.3 * s, -0.4 * s], [-0.6 * s, -0.7 * s]]); return 1.25 * s; },
+};
+
+function decorate(shape, s, art, t) {
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = art.trim;
+  ctx.globalAlpha = 0.9;
+  switch (shape) {
+    case 'diamond': case 'queen': poly([[0, -1.3 * s], [1.3 * s, -0.15 * s], [0, -0.15 * s]]); ctx.fill(); poly([[0, 1.3 * s], [-1.3 * s, -0.15 * s], [0, -0.15 * s]]); ctx.fill(); break;
+    case 'delta': ctx.fillRect(-1.2 * s, 0.1 * s, 2.4 * s, 0.22 * s); break;
+    case 'box': ctx.fillRect(-0.7 * s, -0.25 * s, 1.4 * s, 0.5 * s); break;
+    case 'bee': for (let i = -1; i <= 1; i++) ctx.fillRect(-s, i * 0.42 * s - 0.08 * s + 0.1 * s, 2 * s, 0.18 * s); break;
+    case 'fish': for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(0.6 * s - i * 0.35 * s, 0.1 * s, 0.25 * s, 0, Math.PI); ctx.fill(); } break;
+    case 'hex': for (let i = 0; i < 3; i++) { ctx.save(); ctx.rotate((i * Math.PI) / 3); ctx.fillRect(-1.2 * s, -0.08 * s, 2.4 * s, 0.16 * s); ctx.restore(); } break;
+    case 'wheel': ctx.save(); ctx.rotate(t * 0.8); for (let i = 0; i < 6; i++) { ctx.rotate(Math.PI / 3); ctx.fillRect(-0.06 * s, 0, 0.12 * s, 1.1 * s); } ctx.restore(); break;
+    case 'drum': ctx.beginPath(); for (let i = -4; i <= 4; i++) { ctx.moveTo(i * 0.22 * s, -0.7 * s); ctx.lineTo(i * 0.22 * s + 0.11 * s, 0.7 * s); } ctx.lineWidth = 4; ctx.strokeStyle = art.trim; ctx.stroke(); break;
+    case 'star': ctx.beginPath(); ctx.arc(0, 0, 0.55 * s, 0, Math.PI * 2); ctx.fill(); break;
+    default: ctx.beginPath(); ctx.ellipse(0, 0.55 * s, 1.2 * s, 0.32 * s, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  // rim light along the upper-left edge
+  ctx.globalAlpha = 0.35;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.ellipse(-0.45 * s, -0.55 * s, 0.6 * s, 0.25 * s, -0.6, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function face(s, mood, boss) {
+  const eye = boss ? 0.2 * s : 0.16 * s;
+  for (const dx of [-0.3, 0.3]) {
+    ctx.beginPath(); ctx.arc(dx * s, -0.05 * s, eye, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.beginPath(); ctx.arc(dx * s - eye * 0.35, -0.02 * s, eye * 0.5, 0, Math.PI * 2); ctx.fillStyle = INK; ctx.fill();
+    ctx.beginPath(); ctx.arc(dx * s - eye * 0.5, -0.1 * s, eye * 0.17, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.moveTo(-0.5 * s, -0.32 * s); ctx.lineTo(-0.14 * s, -0.2 * s);
+  ctx.moveTo(0.5 * s, -0.32 * s); ctx.lineTo(0.14 * s, -0.2 * s);
+  ctx.lineWidth = boss ? 6 : 4.5; ctx.lineCap = 'round'; ctx.strokeStyle = INK; ctx.stroke();
+  ctx.beginPath();
+  if (mood === 'hurt') ctx.ellipse(0, 0.32 * s, 0.14 * s, 0.1 * s, 0, 0, Math.PI * 2);
+  else { ctx.moveTo(-0.24 * s, 0.26 * s); ctx.quadraticCurveTo(0, 0.42 * s, 0.24 * s, 0.26 * s); ctx.closePath(); }
+  ctx.fillStyle = INK; ctx.fill();
+  if (mood !== 'hurt') { ctx.fillStyle = '#fff'; ctx.fillRect(-0.12 * s, 0.26 * s, 0.08 * s, 0.06 * s); ctx.fillRect(0.04 * s, 0.26 * s, 0.08 * s, 0.06 * s); }
+}
+
+function tail(x, y, len, color, t, s) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  const pts = [];
+  for (let i = 1; i <= 10; i++) {
+    const py = y + (i * len) / 10;
+    const px = x + Math.sin(t * 3 + i * 0.7) * (6 + i * 1.6) * (s / 70) - i * 3;
+    pts.push([px, py]);
+    ctx.lineTo(px, py);
+  }
+  ctx.lineWidth = 2.5; ctx.strokeStyle = INK; ctx.stroke();
+  for (let i = 1; i < pts.length; i += 2) {
+    const [px, py] = pts[i];
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px - 11, py - 7); ctx.lineTo(px - 11, py + 7); ctx.closePath();
+    ctx.moveTo(px, py); ctx.lineTo(px + 11, py - 7); ctx.lineTo(px + 11, py + 7); ctx.closePath();
+    ctx.fillStyle = color; ctx.fill(); ctx.lineWidth = 1.5; ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Extra train discs behind the dragon head, and the serpent's body coils. */
+function trainBehind(shape, s, art, t) {
+  if (shape !== 'dragon' && shape !== 'serpent') return;
+  const n = shape === 'dragon' ? 7 : 5;
+  for (let i = n; i >= 1; i--) {
+    const x = 0.75 * s * i + 0.2 * s;
+    const y = Math.sin(t * 2 + i * 0.8) * 0.3 * s + 0.2 * s * i;
+    const r = (shape === 'dragon' ? 0.55 : 0.42) * s * (1 - i * 0.07);
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = i % 2 ? art.trim : art.body; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+  }
+}
+
+/**
+ * Draw one rival kite centred at (x, y). opts: { hurt 0..1, tier, t, mood, dead }
+ * Returns the bounding box it used, so badges and plates can be placed around it.
+ */
+export function drawRivalKite(def, x, y, size, opts = {}) {
+  const t = opts.t ?? 0;
+  const s = size / 2;
+  const art = def.art;
+  const bob = Math.sin(t * 1.6 + x * 0.01) * 6;
+  const sway = Math.sin(t * 1.1 + x) * 0.06;
+  ctx.save();
+  ctx.translate(x, y + bob);
+
+  // the string down to the unseen rival flyer (portraits, e.g. the codex parade, skip string and tail)
+  if (!opts.portrait) {
+    ctx.beginPath(); ctx.moveTo(0, 0.3 * s); ctx.quadraticCurveTo(0.6 * s, 2.5 * s, 2.2 * s + 60, 820 - y);
+    ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(27,27,58,0.55)'; ctx.stroke();
+  }
+
+  if (opts.tier === 'elite' || opts.tier === 'boss') {
+    const pulse = 0.55 + Math.sin(t * 3) * 0.2;
+    const g = ctx.createRadialGradient(0, 0, s * 0.4, 0, 0, s * 1.9);
+    g.addColorStop(0, opts.tier === 'boss' ? `rgba(255,214,10,${pulse})` : `rgba(180,60,255,${pulse})`);
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, s * 1.9, 0, Math.PI * 2); ctx.fill();
+  }
+
+  ctx.rotate(sway);
+  trainBehind(art.shape, s, art, t);
+  const shapeFn = SHAPES[art.shape] ?? SHAPES.diamond;
+  const tailY = shapeFn(s);
+  if (!opts.portrait) tail(0, tailY, s * 1.6, art.trim, t, s);
+
+  // body with a soft cast shadow on the sky behind it
+  ctx.save();
+  ctx.shadowColor = 'rgba(20,30,80,0.3)'; ctx.shadowBlur = 16; ctx.shadowOffsetX = 7; ctx.shadowOffsetY = 11;
+  shapeFn(s);
+  ctx.fillStyle = art.body; ctx.fill();
+  ctx.restore();
+  decorate(art.shape, s, art, t);
+  // shading (sun top-left, shade bottom-right) and a rim light along the sunny edges, clipped to the body
+  ctx.save();
+  shapeFn(s); ctx.clip();
+  const lg = ctx.createLinearGradient(-s, -s, s, s);
+  lg.addColorStop(0, 'rgba(255,255,255,0.38)'); lg.addColorStop(0.45, 'rgba(255,255,255,0)'); lg.addColorStop(1, 'rgba(20,20,60,0.3)');
+  ctx.fillStyle = lg; ctx.fillRect(-2.5 * s, -2.5 * s, 5 * s, 5 * s);
+  ctx.translate(s * 0.07, s * 0.08);
+  shapeFn(s); ctx.lineWidth = Math.max(3, s * 0.11); ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.stroke();
+  ctx.restore();
+  shapeFn(s);
+  ctx.lineWidth = opts.tier === 'boss' ? 6 : 4.5; ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.stroke();
+  if (art.shape === 'diamond' || art.shape === 'queen') {
+    ctx.beginPath(); ctx.moveTo(0, -1.2 * s); ctx.lineTo(0, 1.2 * s); ctx.moveTo(-0.85 * s, -0.15 * s); ctx.lineTo(0.85 * s, -0.15 * s); ctx.lineWidth = 2; ctx.stroke();
+  }
+  if (art.shape === 'queen' || art.shape === 'roc') {
+    poly([[-0.4 * s, -1.25 * s], [-0.25 * s, -1.6 * s], [-0.1 * s, -1.35 * s], [0, -1.7 * s], [0.1 * s, -1.35 * s], [0.25 * s, -1.6 * s], [0.4 * s, -1.25 * s]]);
+    ctx.fillStyle = '#ffd60a'; ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
+  }
+  face(s * (art.shape === 'fish' ? 0.8 : 1), opts.hurt > 0.3 ? 'hurt' : 'grin', opts.tier === 'boss');
+
+  if (opts.hurt > 0) {
+    shapeFn(s);
+    ctx.fillStyle = `rgba(255,255,255,${opts.hurt * 0.75})`;
+    ctx.fill();
+  }
+  ctx.restore();
+  return { x: x - s * 1.3, y: y - s * 1.3, w: s * 2.6, h: s * 2.6 };
+}

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KITE WARS — a sunny kite-fighting roguelike deckbuilder</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #7cc8ff; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; }
+  #game { display: block; image-rendering: auto; cursor: pointer; box-shadow: 0 0 0 4px #1b1b3a; }
+</style>
+</head>
+<body>
+<canvas id="game" width="1280" height="800" aria-label="Kite Wars game canvas"></canvas>
+<script type="module">
+// Wind and string first, then the fight's forecast, plan and end-turn preview, the content, the run and the screens.
+import './wind/wind-forecast-buffs-aligned-cards.js';
+import './string/tension-cut-or-snap.js';
+import './combat/three-turn-intent-forecast.js';
+import './combat/turn-plan-preview.js';
+import './combat/end-turn-outcome.js';
+import './cards/100-cards-200-forms.js';
+import './foes/24-foes-6-elites-3-bosses.js';
+import './charms/30-charms-9-triggers.js';
+import './map/three-acts-15-rooms-each.js';
+import './events/18-festival-events.js';
+import './main.js';
+</script>
+</body>
+</html>
