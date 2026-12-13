@@ -48,7 +48,8 @@ function simulate(fight, seq, targetIndex) {
   const taken = sim.over === 'won' ? 0 : damageTakenAfter(sim);
   const snapped = sim.snaps > fight.snaps;
   const score = (sim.over === 'won' ? 5000 : 0) + kills.length * 400 + dealt * 3 - taken * 4 - (snapped ? 40 : 0) + sim.tension * 0.5 - (fight.hero.hp - sim.hero.hp) * 4;
-  return { seq, targetIndex, dealt, kills, taken, tension: sim.tension, snapped, score, won: sim.over === 'won' };
+  const guarded = Math.max(0, sim.hero.guard - fight.hero.guard);
+  return { seq, targetIndex, dealt, kills, taken, guarded, tension: sim.tension, snapped, score, won: sim.over === 'won' };
 }
 
 /** Best plan for the current hand (cached by the caller). */
@@ -79,5 +80,7 @@ export function planText(fight, plan) {
   const target = fight.foes[plan.targetIndex];
   const result = plan.won ? 'FIGHT WON' : plan.kills.length > 0 ? `${plan.kills.map((k) => k.name.toUpperCase()).join(' & ')} FALLS` : `${plan.dealt} DMG on ${target?.name.toUpperCase() ?? 'FOE'}`;
   const tension = plan.snapped ? 'STRING SNAPS!' : `TENSION ${plan.tension}/${TENSION_MAX}`;
+  // a plan that deals nothing is a defence: say what it buys instead of "= 0 → 0 DMG"
+  if (plan.dealt === 0 && !plan.won) return `PLAN: ${names} → +${plan.guarded} GUARD · ${tension} · YOU TAKE ${plan.taken}`;
   return `PLAN: ${names} = ${plan.dealt} → ${result} · ${tension} · YOU TAKE ${plan.taken}`;
 }

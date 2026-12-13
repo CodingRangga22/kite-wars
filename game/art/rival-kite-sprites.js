@@ -1,5 +1,6 @@
-// Rival kites drawn as layered vector shapes with painted faces, rim light, ribbon tails and strings;
-// elites get a pulsing purple aura, Champion bosses a gold one.
+// Rival kites drawn as layered vector shapes: sticker halo, painted trim and surface patterns, stitched seams,
+// shading, rim light and gloss, faces (owls their own), ribbon tails and strings; elites get a purple aura,
+// Champion bosses a gold one and a chest medallion.
 import { ctx, INK } from '../render/canvas-kit.js';
 
 function poly(points) {
@@ -42,7 +43,19 @@ const SHAPES = {
     ctx.moveTo(1.37 * s, -0.6 * s); ctx.arc(1.05 * s, -0.6 * s, 0.32 * s, 0, Math.PI * 2);
     return 0.7 * s;
   },
-  owl(s) { poly([[-0.85 * s, -0.95 * s], [-0.45 * s, -0.6 * s], [0.45 * s, -0.6 * s], [0.85 * s, -0.95 * s], [0.9 * s, 0.4 * s], [0, 1.05 * s], [-0.9 * s, 0.4 * s]]); return 1.0 * s; },
+  // one continuous owl outline: egg body, two feathered ear tufts, a soft crown between them
+  owl(s) {
+    ctx.beginPath(); ctx.moveTo(-0.86 * s, -0.15 * s);
+    ctx.quadraticCurveTo(-0.92 * s, -0.75 * s, -0.98 * s, -1.28 * s);
+    ctx.quadraticCurveTo(-0.6 * s, -1.0 * s, -0.3 * s, -0.86 * s);
+    ctx.quadraticCurveTo(0, -0.96 * s, 0.3 * s, -0.86 * s);
+    ctx.quadraticCurveTo(0.6 * s, -1.0 * s, 0.98 * s, -1.28 * s);
+    ctx.quadraticCurveTo(0.92 * s, -0.75 * s, 0.86 * s, -0.15 * s);
+    ctx.bezierCurveTo(0.96 * s, 0.7 * s, 0.5 * s, 1.12 * s, 0, 1.12 * s);
+    ctx.bezierCurveTo(-0.5 * s, 1.12 * s, -0.96 * s, 0.7 * s, -0.86 * s, -0.15 * s);
+    ctx.closePath();
+    return 1.1 * s;
+  },
   squid(s) { poly([[0, -1.25 * s], [0.75 * s, 0.1 * s], [0.6 * s, 0.55 * s], [-0.6 * s, 0.55 * s], [-0.75 * s, 0.1 * s]]); return 0.55 * s; },
   cat(s) { poly([[-0.85 * s, -1.0 * s], [-0.35 * s, -0.62 * s], [0.35 * s, -0.62 * s], [0.85 * s, -1.0 * s], [0.95 * s, 0.6 * s], [0.6 * s, 0.95 * s], [-0.6 * s, 0.95 * s], [-0.95 * s, 0.6 * s]]); return 0.95 * s; },
   star(s) {
@@ -74,6 +87,19 @@ function decorate(shape, s, art, t) {
     case 'wheel': ctx.save(); ctx.rotate(t * 0.8); for (let i = 0; i < 6; i++) { ctx.rotate(Math.PI / 3); ctx.fillRect(-0.06 * s, 0, 0.12 * s, 1.1 * s); } ctx.restore(); break;
     case 'drum': ctx.beginPath(); for (let i = -4; i <= 4; i++) { ctx.moveTo(i * 0.22 * s, -0.7 * s); ctx.lineTo(i * 0.22 * s + 0.11 * s, 0.7 * s); } ctx.lineWidth = 4; ctx.strokeStyle = art.trim; ctx.stroke(); break;
     case 'star': ctx.beginPath(); ctx.arc(0, 0, 0.55 * s, 0, Math.PI * 2); ctx.fill(); break;
+    case 'owl':
+      // folded wings on both sides, then rows of belly feathers
+      for (const dx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(dx * 0.8 * s, 0.38 * s, 0.32 * s, 0.68 * s, dx * 0.22, 0, Math.PI * 2); ctx.fill(); }
+      ctx.globalAlpha = 0.7; ctx.lineWidth = Math.max(2, s * 0.05); ctx.strokeStyle = art.trim;
+      for (let row = 0; row < 3; row++) {
+        const y = 0.38 * s + row * 0.2 * s;
+        for (let i = -2; i <= 2; i++) {
+          const x = i * 0.17 * s + (row % 2) * 0.085 * s;
+          if (Math.abs(x) > 0.46 * s - row * 0.06 * s) continue;
+          ctx.beginPath(); ctx.arc(x, y, 0.075 * s, 0.15, Math.PI - 0.15); ctx.stroke();
+        }
+      }
+      break;
     default: ctx.beginPath(); ctx.ellipse(0, 0.55 * s, 1.2 * s, 0.32 * s, 0, 0, Math.PI * 2); ctx.fill();
   }
   // rim light along the upper-left edge
@@ -99,6 +125,60 @@ function face(s, mood, boss) {
   else { ctx.moveTo(-0.24 * s, 0.26 * s); ctx.quadraticCurveTo(0, 0.42 * s, 0.24 * s, 0.26 * s); ctx.closePath(); }
   ctx.fillStyle = INK; ctx.fill();
   if (mood !== 'hurt') { ctx.fillStyle = '#fff'; ctx.fillRect(-0.12 * s, 0.26 * s, 0.08 * s, 0.06 * s); ctx.fillRect(0.04 * s, 0.26 * s, 0.08 * s, 0.06 * s); }
+}
+
+/** Surface detail clipped to the body: scales, feathers, spots or paper polka dots, by shape. */
+function pattern(shape, s, art) {
+  ctx.save();
+  ctx.clip();
+  const dark = 'rgba(20,20,60,0.16)';
+  const light = 'rgba(255,255,255,0.42)';
+  const dots = (pts, r, color) => { ctx.fillStyle = color; for (const [x, y] of pts) { ctx.beginPath(); ctx.arc(x * s, y * s, r * s, 0, Math.PI * 2); ctx.fill(); } };
+  const scallops = (x0, x1, y0, y1, r, color) => {
+    ctx.lineWidth = Math.max(1.5, s * 0.035); ctx.strokeStyle = color;
+    for (let y = y0, row = 0; y <= y1; y += r * 1.1, row++) for (let x = x0 + (row % 2) * r; x <= x1; x += r * 2) { ctx.beginPath(); ctx.arc(x * s, y * s, r * s, 0.1, Math.PI - 0.1); ctx.stroke(); }
+  };
+  switch (shape) {
+    case 'fish': scallops(-0.6, 0.6, -0.35, 0.35, 0.13, dark); break;
+    case 'serpent': case 'dragon': scallops(-0.8, 0.8, 0.35, 0.8, 0.12, dark); break;
+    case 'bird': case 'roc':
+      ctx.lineWidth = Math.max(2, s * 0.045); ctx.strokeStyle = dark;
+      for (const dx of [-1, 1]) for (let i = 0; i < 3; i++) { const x = dx * (0.6 + i * 0.22) * s; ctx.beginPath(); ctx.moveTo(x - dx * 0.1 * s, -0.62 * s + i * 0.04 * s); ctx.lineTo(x, -0.42 * s + i * 0.05 * s); ctx.lineTo(x + dx * 0.12 * s, -0.5 * s + i * 0.05 * s); ctx.stroke(); }
+      break;
+    case 'frog': dots([[-0.6, 0.35], [0.55, 0.45], [-0.25, 0.7], [0.7, 0.05], [-0.75, -0.05]], 0.1, dark); break;
+    case 'squid': dots([[-0.3, 0.2], [0.3, 0.25], [0, -0.6], [-0.15, -0.3], [0.2, -0.35]], 0.08, light); break;
+    case 'moth':
+      for (const dx of [-0.6, 0.6]) { dots([[dx, -0.45]], 0.2, art.trim); dots([[dx, -0.45]], 0.1, '#ffffff'); dots([[dx, -0.45]], 0.05, INK); }
+      break;
+    case 'crab': dots([[-0.45, 0.4], [0, 0.5], [0.45, 0.4]], 0.08, light); break;
+    case 'cat':
+      ctx.lineWidth = Math.max(2.5, s * 0.06); ctx.strokeStyle = art.trim; ctx.lineCap = 'round';
+      for (const dx of [-0.18, 0, 0.18]) { ctx.beginPath(); ctx.moveTo(dx * s, -0.6 * s); ctx.lineTo(dx * s * 0.8, -0.4 * s); ctx.stroke(); }
+      break;
+    case 'owl': case 'bee': break; // owls carry belly feathers, bees their stripes
+    default: dots([[-0.45, 0.45], [0.45, 0.45], [0, 0.75], [-0.55, -0.55], [0.55, -0.55]], 0.07, light);
+  }
+  ctx.restore();
+}
+
+/** Owl's face: a cream facial disc, big round amber eyes, feathered angry brows and a hooked beak. */
+function owlFace(s, mood, boss) {
+  for (const dx of [-0.29, 0.29]) { ctx.beginPath(); ctx.arc(dx * s, -0.26 * s, 0.37 * s, 0, Math.PI * 2); ctx.fillStyle = '#fff3d6'; ctx.fill(); }
+  for (const dx of [-0.29, 0.29]) { ctx.beginPath(); ctx.arc(dx * s, -0.26 * s, 0.37 * s, 0, Math.PI * 2); ctx.lineWidth = 2.5; ctx.strokeStyle = INK; ctx.stroke(); }
+  for (const dx of [-0.29, 0.29]) { ctx.beginPath(); ctx.arc(dx * s, -0.26 * s, 0.35 * s, 0, Math.PI * 2); ctx.fillStyle = '#fff3d6'; ctx.fill(); } // hides the inner overlap line
+  const r = (boss ? 0.27 : 0.24) * s;
+  for (const dx of [-0.29, 0.29]) {
+    ctx.beginPath(); ctx.arc(dx * s, -0.24 * s, r, 0, Math.PI * 2); ctx.fillStyle = '#ffb703'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.beginPath(); ctx.arc(dx * s, -0.24 * s, mood === 'hurt' ? r * 0.3 : r * 0.55, 0, Math.PI * 2); ctx.fillStyle = INK; ctx.fill();
+    ctx.beginPath(); ctx.arc(dx * s - r * 0.3, -0.24 * s - r * 0.32, r * 0.2, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+  }
+  ctx.beginPath();
+  for (const dx of [-1, 1]) { ctx.moveTo(dx * 0.66 * s, -0.66 * s); ctx.lineTo(dx * 0.4 * s, -0.5 * s); ctx.lineTo(dx * 0.1 * s, -0.46 * s); }
+  ctx.lineWidth = boss ? 7 : 5.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, -0.12 * s); ctx.quadraticCurveTo(0.17 * s, -0.08 * s, 0.11 * s, 0.08 * s); ctx.quadraticCurveTo(0.04 * s, 0.2 * s, 0, 0.3 * s);
+  ctx.quadraticCurveTo(-0.04 * s, 0.2 * s, -0.11 * s, 0.08 * s); ctx.quadraticCurveTo(-0.17 * s, -0.08 * s, 0, -0.12 * s); ctx.closePath();
+  ctx.fillStyle = '#ff8800'; ctx.fill(); ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-0.04 * s, -0.06 * s); ctx.lineTo(-0.06 * s, 0.08 * s); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.stroke();
 }
 
 function tail(x, y, len, color, t, s) {
@@ -169,6 +249,9 @@ export function drawRivalKite(def, x, y, size, opts = {}) {
   const tailY = shapeFn(s);
   if (!opts.portrait) tail(0, tailY, s * 1.6, art.trim, t, s);
 
+  // a white sticker halo so every kite stands off the sky even as a thumbnail
+  shapeFn(s);
+  ctx.lineWidth = (opts.tier === 'boss' ? 6 : 4.5) + 7; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.stroke();
   // body with a soft cast shadow on the sky behind it
   ctx.save();
   ctx.shadowColor = 'rgba(20,30,80,0.3)'; ctx.shadowBlur = 16; ctx.shadowOffsetX = 7; ctx.shadowOffsetY = 11;
@@ -176,6 +259,8 @@ export function drawRivalKite(def, x, y, size, opts = {}) {
   ctx.fillStyle = art.body; ctx.fill();
   ctx.restore();
   decorate(art.shape, s, art, t);
+  shapeFn(s);
+  pattern(art.shape, s, art);
   // shading (sun top-left, shade bottom-right) and a rim light along the sunny edges, clipped to the body
   ctx.save();
   shapeFn(s); ctx.clip();
@@ -184,6 +269,19 @@ export function drawRivalKite(def, x, y, size, opts = {}) {
   ctx.fillStyle = lg; ctx.fillRect(-2.5 * s, -2.5 * s, 5 * s, 5 * s);
   ctx.translate(s * 0.07, s * 0.08);
   shapeFn(s); ctx.lineWidth = Math.max(3, s * 0.11); ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.stroke();
+  ctx.restore();
+  // a stitched seam just inside the edge, like sewn kite cloth
+  ctx.save();
+  ctx.scale(0.84, 0.84);
+  shapeFn(s);
+  ctx.setLineDash([s * 0.09, s * 0.07]); ctx.lineWidth = Math.max(1.5, s * 0.03); ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.stroke();
+  ctx.restore();
+  // glossy highlight (owls carry theirs on the wing, clear of the brows)
+  const [gx, gy] = art.shape === 'owl' ? [-0.74, 0.12] : [-0.42, -0.62];
+  ctx.save();
+  ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  ctx.beginPath(); ctx.ellipse(gx * s, gy * s, 0.17 * s, 0.07 * s, -0.6, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc((gx - 0.2) * s, (gy + 0.15) * s, 0.04 * s, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
   shapeFn(s);
   ctx.lineWidth = opts.tier === 'boss' ? 6 : 4.5; ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.stroke();
@@ -194,7 +292,14 @@ export function drawRivalKite(def, x, y, size, opts = {}) {
     poly([[-0.4 * s, -1.25 * s], [-0.25 * s, -1.6 * s], [-0.1 * s, -1.35 * s], [0, -1.7 * s], [0.1 * s, -1.35 * s], [0.25 * s, -1.6 * s], [0.4 * s, -1.25 * s]]);
     ctx.fillStyle = '#ffd60a'; ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
   }
-  face(s * (art.shape === 'fish' ? 0.8 : 1), opts.hurt > 0.3 ? 'hurt' : 'grin', opts.tier === 'boss');
+  const mood = opts.hurt > 0.3 ? 'hurt' : 'grin';
+  if (art.shape === 'owl') owlFace(s, mood, opts.tier === 'boss');
+  else face(s * (art.shape === 'fish' ? 0.8 : 1), mood, opts.tier === 'boss');
+  if (opts.tier === 'boss') {
+    // the Champion's chest medallion: a gold disc with a ruby
+    ctx.beginPath(); ctx.arc(0, 0.62 * s, 0.13 * s, 0, Math.PI * 2); ctx.fillStyle = '#ffd60a'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+    poly([[0, 0.53 * s], [0.07 * s, 0.62 * s], [0, 0.71 * s], [-0.07 * s, 0.62 * s]]); ctx.fillStyle = '#e63946'; ctx.fill(); ctx.lineWidth = 1.5; ctx.stroke();
+  }
 
   if (opts.hurt > 0) {
     shapeFn(s);

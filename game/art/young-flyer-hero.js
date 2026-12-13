@@ -121,7 +121,7 @@ function shieldRing(t, front, guard) {
 }
 
 /** Draw the flyer with feet at (x, y) and the kite at (kx, ky); scale grows the kid around the feet. */
-export function drawFlyer(hero, x, y, kx, ky, t, { hurt = 0, tension = 0, guard = 0, scale = 1 } = {}) {
+export function drawFlyer(hero, x, y, kx, ky, t, { hurt = 0, tension = 0, guard = 0, scale = 1, kiteScale = 1 } = {}) {
   const c = hero.colors;
   const bob = Math.sin(t * 2.2) * 2;
   // taut string from the spool to the kite: colour heats up with tension
@@ -133,7 +133,7 @@ export function drawFlyer(hero, x, y, kx, ky, t, { hurt = 0, tension = 0, guard 
   ctx.lineWidth = 2 + heat * 3;
   ctx.strokeStyle = heat > 0.7 ? `rgb(255,${Math.floor(120 - heat * 80)},60)` : '#1b1b3a';
   ctx.stroke();
-  (HERO_KITES[hero.kiteShape] ?? sunburstBox)(kx, ky, 46, c, t);
+  (HERO_KITES[hero.kiteShape] ?? sunburstBox)(kx, ky, 46 * kiteScale, c, t);
 
   // soft ground shadow
   const sg = ctx.createRadialGradient(x, y + 4, 4, x, y + 4, 62 * scale);

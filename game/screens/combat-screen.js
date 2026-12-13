@@ -36,7 +36,7 @@ const SAFE = { x: 326, y: 100, w: 610, h: 372 };
 /** Where each foe flies: 1 boss in the middle, 2 or 3 spread across the safe box. */
 export function foeSlots(fight) {
   const n = fight.foes.length;
-  const xs = n === 1 ? [630] : n === 2 ? [515, 780] : [430, 634, 842];
+  const xs = n === 1 ? [630] : n === 2 ? [515, 780] : [405, 634, 865];
   return fight.foes.map((f, i) => {
     const tier = f.def.tier;
     const size = tier === 'boss' ? 180 : tier === 'elite' ? 148 : 118;
@@ -247,6 +247,20 @@ export function combatKeys(e) {
   }
 }
 
+/** Where a hit pop goes: the middle of the wider free gap beside the target's head, between its body and the
+ * next kite (or the hero's zone / the road panel at the ends), at eye level below the intent pills. */
+function besideHead(at, fight) {
+  const others = foeSlots(fight).filter((sl, i) => !fight.foes[i].dead && Math.abs(sl.x - at.x) > 1);
+  const left = others.filter((sl) => sl.x < at.x).sort((a, b) => b.x - a.x)[0];
+  const right = others.filter((sl) => sl.x > at.x).sort((a, b) => a.x - b.x)[0];
+  const l0 = left ? left.x + left.s : 330;
+  const l1 = at.x - at.s * 0.95;
+  const r0 = at.x + at.s * 0.95;
+  const r1 = right ? right.x - right.s : 940;
+  const useRight = r1 - r0 >= l1 - l0;
+  return { x: useRight ? (r0 + r1) / 2 : (l0 + l1) / 2, y: at.y - at.s * 0.25 };
+}
+
 /** Turn fight events into pops, flashes, shakes, banners and sounds at the right spots. */
 export function installCombatFx() {
   onFightEvents((events, fight) => {
@@ -256,8 +270,9 @@ export function installCombatFx() {
         case 'hit':
           if (!at) break;
           if (ev.dealt > 0) {
-            // on the kite's lower body, label beside the digits: never over its face or its intent lines
-            spawnPop(at.x, at.y + at.s * 0.95, `-${ev.dealt}`, { size: ev.big ? 76 : 64, sub: ev.label, subSide: true, color: ev.label?.startsWith('CUT') ? '#ff4fd8' : '#ff2e4d' });
+            // beside the kite's head, in the wider free gap: never over a face or any intent line
+            const spot = besideHead(at, fight);
+            spawnPop(spot.x, spot.y, `-${ev.dealt}`, { size: ev.big ? 74 : 62, sub: ev.label, subBelow: true, color: ev.label?.startsWith('CUT') ? '#ff4fd8' : '#ff2e4d' });
             flashFoe(ev.foe);
             addShake(ev.big ? 12 : 6);
             sfx(ev.big ? 'crit' : 'hit');

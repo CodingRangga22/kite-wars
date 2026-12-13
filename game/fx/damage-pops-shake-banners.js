@@ -8,7 +8,7 @@ let popCount = 0;
 
 /** A damage/feedback number. subSide puts the combo label beside the digits (two short lines) instead of above
  * them, so a pop on a foe's lower body never climbs over its face or its intent lines. Drift is deterministic. */
-export function spawnPop(x, y, label, { color = '#ff2e4d', size = 64, sub = null, life = 1.3, subSide = false } = {}) {
+export function spawnPop(x, y, label, { color = '#ff2e4d', size = 64, sub = null, life = 1.3, subSide = false, subBelow = false } = {}) {
   // Hits that land on the same kite in the same instant (a strike plus a splash) merge into one total
   // instead of printing over each other; any other pop already sitting there pushes the new one upward.
   const near = fx.pops.find((p) => p.age < 0.25 && Math.abs(p.x - x) < 40 && Math.abs(p.y - y) < 40);
@@ -18,12 +18,14 @@ export function spawnPop(x, y, label, { color = '#ff2e4d', size = 64, sub = null
     near.size = Math.max(near.size, size);
     near.sub = near.sub ?? sub;
     near.subSide = near.subSide || subSide;
+    near.subBelow = near.subBelow || subBelow;
     near.age = 0;
     return;
   }
   if (near) y -= near.size * 0.9;
   popCount++;
-  fx.pops.push({ x, y, label, color, size, sub, subSide, age: 0, life, vx: ((popCount % 5) - 2) * 6 });
+  // pops placed in a tight gap (subBelow) rise straight up so they stay in it
+  fx.pops.push({ x, y, label, color, size, sub, subSide, subBelow, age: 0, life, vx: subBelow ? 0 : ((popCount % 5) - 2) * 6 });
 }
 
 function splitTwo(str) {
@@ -99,7 +101,13 @@ export function drawFx() {
     ctx.globalAlpha = alpha;
     ctx.translate(p.x + p.vx * k, p.y - k * 40);
     ctx.scale(grow, grow);
-    if (p.sub && p.subSide) {
+    if (p.sub && p.subBelow) {
+      // narrow: digits, then the label as 1–2 centred lines under them (fits the gap beside a kite's head)
+      const subSize = Math.max(18, p.size * 0.27);
+      const parts = splitTwo(p.sub);
+      text(p.label, 0, 0, { size: p.size, font: HEAVY, color: p.color, align: 'center', stroke: INK, lw: p.size * 0.16 });
+      parts.forEach((s, i) => text(s, 0, p.size * 0.6 + i * subSize * 1.05, { size: subSize, font: HEAVY, color: '#fff', align: 'center', stroke: INK, lw: 5 }));
+    } else if (p.sub && p.subSide) {
       // digits on the left, the label as a 1–2 line tag on their right, the pair centred on (x, y)
       const subSize = Math.max(18, p.size * 0.27);
       const parts = splitTwo(p.sub);

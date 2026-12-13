@@ -40,7 +40,8 @@ export function renderSummary(t) {
   text(head, W / 2, 72, { size: 52, font: HEAVY, color: '#fff', align: 'center', stroke: INK, lw: 11, maxW: W - 100 });
   text(`${run.hero.name} & the ${run.hero.kite} · seed ${run.seed} · score ${runScore(run)}`, W / 2, 122, { size: 24, font: HEAVY, color: INK, align: 'center' });
 
-  drawFlyer(run.hero, 150, 560, 230, 250, t, { tension: won ? 10 : 0 });
+  // the flyer big in the foreground, kite high on a taut string after a win
+  drawFlyer(run.hero, 140, 705, 205, 255, t, { tension: won ? 10 : 0, scale: 1.75, kiteScale: 1.5 });
 
   // the three Champions
   const bosses = FOES.filter((f) => f.tier === 'boss');
