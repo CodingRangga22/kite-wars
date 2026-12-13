@@ -44,10 +44,20 @@ export function drawIntentBadge(r, x, y, w, h, size = 32) {
   const main = parts[0]?.[2] ?? INK;
   panel(x, y, w, h, { fill: main, r: h / 2, lw: 3.5 });
   drawParts(parts, x + 13, y + h / 2, size);
-  if (r.windBoost > 0) {
-    panel(x + w - 54, y - 16, 74, 24, { fill: '#2dc653', r: 8, lw: 2, shadow: false });
-    text(`+${r.windBoost} WIND`, x + w - 17, y - 4, { size: 13, font: HEAVY, color: '#fff', align: 'center' });
+  const tag = windTagRect(r, x, y, w);
+  if (tag) {
+    // the wind only adds to attacks, so the tag says exactly that and shows on attack intents only
+    panel(tag.x, tag.y, tag.w, tag.h, { fill: '#2dc653', r: 8, lw: 2, shadow: false });
+    text(tag.label, tag.x + tag.w / 2, tag.y + 12, { size: 13, font: HEAVY, color: '#fff', align: 'center' });
   }
+}
+
+/** The "WIND +N DMG" tag riding on the badge's top-right corner, or null when the wind adds nothing. */
+export function windTagRect(r, x, y, w) {
+  if (!(r.windBoost > 0 && r.move.atk)) return null;
+  const label = `WIND +${r.windBoost} DMG`;
+  const tw = measure(label, 13, HEAVY) + 16;
+  return { x: x + w - tw + 20, y: y - 16, w: tw, h: 24, label };
 }
 
 const LABEL_W = () => Math.max(measure('NEXT', 13, HEAVY), measure('THEN', 13, HEAVY));

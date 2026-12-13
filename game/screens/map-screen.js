@@ -78,7 +78,8 @@ export function renderMap(t) {
   const bossNode = map.nodes[ROOMS_PER_ACT - 1][1];
   ctx.save(); // keep the Champion's tail, train and string inside the map panel
   ctx.beginPath(); ctx.rect(34, 204, W - 68, 432); ctx.clip();
-  drawRivalKite(boss, 1140, 400, 124, { t, tier: 'boss' });
+  // coiled train and a slightly smaller head, so the whole Champion sits inside the frame
+  drawRivalKite(boss, 1136, 380, 108, { t, tier: 'boss', coiled: true });
   ctx.restore();
   panel(1060, 498, 180, 52, { fill: '#e0003c', r: 12, lw: 3 });
   text('CHAMPION', 1150, 512, { size: 14, font: HEAVY, color: '#ffe94d', align: 'center' });

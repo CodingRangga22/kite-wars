@@ -202,21 +202,27 @@ function tail(x, y, len, color, t, s) {
   ctx.restore();
 }
 
-/** Extra train discs behind the dragon head, and the serpent's body coils. */
-function trainBehind(shape, s, art, t) {
+/**
+ * Extra train discs behind the dragon head, and the serpent's body coils.
+ * coiled: the train curls round behind the head instead of streaming right, so it fits a tight frame (map screen).
+ */
+function trainBehind(shape, s, art, t, coiled = false) {
   if (shape !== 'dragon' && shape !== 'serpent') return;
   const n = shape === 'dragon' ? 7 : 5;
   for (let i = n; i >= 1; i--) {
-    const x = 0.75 * s * i + 0.2 * s;
-    const y = Math.sin(t * 2 + i * 0.8) * 0.3 * s + 0.2 * s * i;
-    const r = (shape === 'dragon' ? 0.55 : 0.42) * s * (1 - i * 0.07);
+    // coiled: a clean chain hooking from the upper right, under the head, to the lower left
+    const a = -0.9 + ((i - 1) / (n - 1)) * 3.3;
+    const x = coiled ? 0.1 * s + Math.cos(a) * 1.35 * s : 0.75 * s * i + 0.2 * s;
+    const y = coiled ? 0.25 * s + Math.sin(a) * 1.15 * s + Math.sin(t * 2 + i * 0.8) * 0.06 * s
+      : Math.sin(t * 2 + i * 0.8) * 0.3 * s + 0.2 * s * i;
+    const r = (shape === 'dragon' ? 0.55 : 0.42) * s * (1 - i * (coiled ? 0.09 : 0.07));
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fillStyle = i % 2 ? art.trim : art.body; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
   }
 }
 
 /**
- * Draw one rival kite centred at (x, y). opts: { hurt 0..1, tier, t, mood, dead }
+ * Draw one rival kite centred at (x, y). opts: { hurt 0..1, tier, t, mood, dead, coiled }
  * Returns the bounding box it used, so badges and plates can be placed around it.
  */
 export function drawRivalKite(def, x, y, size, opts = {}) {
@@ -244,7 +250,7 @@ export function drawRivalKite(def, x, y, size, opts = {}) {
   }
 
   ctx.rotate(sway);
-  trainBehind(art.shape, s, art, t);
+  trainBehind(art.shape, s, art, t, opts.coiled);
   const shapeFn = SHAPES[art.shape] ?? SHAPES.diamond;
   const tailY = shapeFn(s);
   if (!opts.portrait) tail(0, tailY, s * 1.6, art.trim, t, s);

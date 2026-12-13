@@ -1,6 +1,6 @@
 // The fight: hero and kite on the left, rival kites with intent badges, road-ahead + wind/tension panels on the right,
 // the PLAN line, a hand you hover to lift and click to fly, the energy orb, piles, END TURN and the counts strip.
-import { ctx, INK, HEAVY, panel, text, hot, hovering } from '../render/canvas-kit.js';
+import { ctx, INK, HEAVY, panel, text, hot, hovering, measure } from '../render/canvas-kit.js';
 import { G } from '../core/game-state.js';
 import { act } from '../core/act-dispatch.js';
 import { onFightEvents } from '../core/screen-router.js';
@@ -16,7 +16,7 @@ import { icon } from '../art/icon-library.js';
 import { drawRuleRibbon, drawTopBar } from '../hud/top-bar-and-rule-ribbon.js';
 import { drawRoadAhead } from '../hud/road-ahead-panel.js';
 import { drawWindAndTensionPanel } from '../hud/wind-forecast-and-tension-gauge.js';
-import { drawIntentBadge, badgeSize, drawForecastPill, forecastSize } from '../hud/intent-badges.js';
+import { drawIntentBadge, badgeSize, drawForecastPill, forecastSize, windTagRect } from '../hud/intent-badges.js';
 import { drawPlanLine } from '../hud/plan-line.js';
 import { drawEnergyOrb, drawPile, drawEndTurnButton } from '../hud/energy-orb-piles-end-turn.js';
 import { drawCountsStrip } from '../hud/counts-strip.js';
@@ -25,7 +25,7 @@ import { spawnPop, spawnBanner, spawnConfetti, addShake, flashFoe, flashHero, hu
 import { sfx } from '../audio/sfx-voices.js';
 
 export const HERO_SPOT = { x: 150, y: 440, kx: 262, ky: 205 };
-const HERO_POP = { x: 112, y: 182 }; // open sky left of the hero's kite: pops never cover the kite or the face
+const HERO_POP = { x: 112, y: 170 }; // open sky left of the hero's kite: pops never cover the kite or the face
 const CARD_W = 158;
 const CARD_H = 222;
 const HAND_X0 = 215;
@@ -89,16 +89,13 @@ function hpBar(x, y, w, h, hp, max, color = '#ff3b3b') {
   text(`${hp}/${max}`, x + w / 2, y + h / 2 + 1, { size: h - 5, font: HEAVY, color: '#fff', align: 'center', stroke: INK, lw: 4 });
 }
 
-function drawFoes(fight, t) {
+/** Intent badge + NEXT/THEN pill rects for every live foe, pushed apart inside the safe box. */
+function foeLabels(fight) {
   const slots = foeSlots(fight);
-  G.layout.foes = new Map();
   const labels = [];
   fight.foes.forEach((foe, i) => {
     const sl = slots[i];
-    G.layout.foes.set(foe.uid, sl);
     if (foe.dead) return;
-    drawRivalKite(foe.def, sl.x, sl.y, sl.size, { t, tier: foe.def.tier, hurt: hurtAmount(foe.uid) });
-    hot(sl.x - sl.s * 1.2, sl.y - sl.s * 1.2, sl.s * 2.4, sl.s * 2.4, () => act.target(i));
     const fc = forecastIntents(foe, fight);
     const bs = badgeSize(fc[0], foe.def.tier === 'boss' ? 36 : 32);
     const fs = forecastSize(fc[1], fc[2]);
@@ -109,7 +106,20 @@ function drawFoes(fight, t) {
   });
   solveLabels(labels.map((l) => l.badge), SAFE);
   solveLabels(labels.map((l) => l.pill), SAFE);
-  for (const l of labels) {
+  return labels;
+}
+
+function drawFoes(fight, t) {
+  const slots = foeSlots(fight);
+  G.layout.foes = new Map();
+  fight.foes.forEach((foe, i) => {
+    const sl = slots[i];
+    G.layout.foes.set(foe.uid, sl);
+    if (foe.dead) return;
+    drawRivalKite(foe.def, sl.x, sl.y, sl.size, { t, tier: foe.def.tier, hurt: hurtAmount(foe.uid) });
+    hot(sl.x - sl.s * 1.2, sl.y - sl.s * 1.2, sl.s * 2.4, sl.s * 2.4, () => act.target(i));
+  });
+  for (const l of foeLabels(fight)) {
     const sl = slots[l.i];
     const foe = l.foe;
     // nameplate + HP + statuses
@@ -184,7 +194,7 @@ export function renderCombat(t) {
   ctx.save();
   ctx.translate(sx, sy);
   drawFestivalSky(run.act, t);
-  drawFlyer(run.hero, HERO_SPOT.x, HERO_SPOT.y, HERO_SPOT.kx, HERO_SPOT.ky, t, { hurt: heroHurtAmount(), tension: fight.tension, guard: fight.hero.guard, scale: 1.3 });
+  drawFlyer(run.hero, HERO_SPOT.x, HERO_SPOT.y, HERO_SPOT.kx, HERO_SPOT.ky, t, { hurt: heroHurtAmount(), tension: fight.tension, guard: fight.hero.guard, scale: 1.55 });
   if (lifted) {
     const form = cardForm(fight.hand[hover]);
     const tf = fight.foes[fight.target];
@@ -247,18 +257,54 @@ export function combatKeys(e) {
   }
 }
 
-/** Where a hit pop goes: the middle of the wider free gap beside the target's head, between its body and the
- * next kite (or the hero's zone / the road panel at the ends), at eye level below the intent pills. */
-function besideHead(at, fight) {
-  const others = foeSlots(fight).filter((sl, i) => !fight.foes[i].dead && Math.abs(sl.x - at.x) > 1);
-  const left = others.filter((sl) => sl.x < at.x).sort((a, b) => b.x - a.x)[0];
-  const right = others.filter((sl) => sl.x > at.x).sort((a, b) => a.x - b.x)[0];
-  const l0 = left ? left.x + left.s : 330;
-  const l1 = at.x - at.s * 0.95;
-  const r0 = at.x + at.s * 0.95;
-  const r1 = right ? right.x - right.s : 940;
-  const useRight = r1 - r0 >= l1 - l0;
-  return { x: useRight ? (r0 + r1) / 2 : (l0 + l1) / 2, y: at.y - at.s * 0.25 };
+function overlapArea(a, b) {
+  const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+  const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+  return w > 0 && h > 0 ? w * h : 0;
+}
+
+/** The extent of a subBelow pop around its centre: digits, 1–2 label lines, plus its upward drift. */
+function popExtent(label, size, sub) {
+  const subSize = Math.max(18, size * 0.27);
+  const lines = sub ? (sub.length > 10 && sub.includes(' ') ? 2 : 1) : 0;
+  const w = Math.max(measure(label, size, HEAVY), sub ? measure(sub, subSize, HEAVY) / lines : 0) + 14;
+  return { w, up: size * 0.55 + 14, down: lines ? size * 0.6 + (lines - 0.5) * subSize * 1.05 + subSize * 0.6 : size * 0.5 };
+}
+
+/**
+ * Where a hit pop goes: the spot nearest the target's head (in the gap beside it, or above it) whose box covers
+ * no kite body or face, no nameplate, no intent badge, wind tag or NEXT/THEN line; a crowded sky shrinks the pop.
+ */
+function popSpot(at, fight, label, size, sub) {
+  const slots = foeSlots(fight);
+  const keepOut = [];
+  fight.foes.forEach((f, i) => {
+    if (f.dead) return;
+    const sl = slots[i];
+    keepOut.push({ x: sl.x - sl.s * 1.02, y: sl.y - sl.s * 1.14, w: sl.s * 2.04, h: sl.s * 2.26 + 60 });
+  });
+  for (const l of foeLabels(fight)) {
+    keepOut.push(l.badge, l.pill);
+    const tag = windTagRect(l.fc[0], l.badge.x, l.badge.y, l.badge.w);
+    if (tag) keepOut.push(tag);
+  }
+  const arena = { x: SAFE.x, y: SAFE.y, w: SAFE.w + 4, h: SAFE.h };
+  const home = { x: at.x, y: at.y - at.s * 0.6 };
+  let best = null;
+  for (const sz of [size, size - 8, size - 16]) {
+    const ext = popExtent(label, sz, sub);
+    for (let x = arena.x + 40; x <= arena.x + arena.w - 40; x += 6) {
+      for (let y = arena.y + 30; y <= at.y + at.s * 0.3; y += 6) {
+        const box = { x: x - ext.w / 2, y: y - ext.up, w: ext.w, h: ext.up + ext.down };
+        const outside = box.w * box.h - overlapArea(box, arena);
+        const hit = keepOut.reduce((s, r) => s + overlapArea(box, r), 0) + outside;
+        const score = hit * 50 + Math.hypot(x - home.x, (y - home.y) * 1.3) + (size - sz) * 6;
+        if (!best || score < best.score) best = { x, y, size: sz, score };
+      }
+    }
+    if (best && best.score < 400) break; // a clear spot near the head at this size
+  }
+  return best;
 }
 
 /** Turn fight events into pops, flashes, shakes, banners and sounds at the right spots. */
@@ -271,8 +317,8 @@ export function installCombatFx() {
           if (!at) break;
           if (ev.dealt > 0) {
             // beside the kite's head, in the wider free gap: never over a face or any intent line
-            const spot = besideHead(at, fight);
-            spawnPop(spot.x, spot.y, `-${ev.dealt}`, { size: ev.big ? 74 : 62, sub: ev.label, subBelow: true, color: ev.label?.startsWith('CUT') ? '#ff4fd8' : '#ff2e4d' });
+            const spot = popSpot(at, fight, `-${ev.dealt}`, ev.big ? 74 : 62, ev.label);
+            spawnPop(spot.x, spot.y, `-${ev.dealt}`, { size: spot.size, sub: ev.label, subBelow: true, color: ev.label?.startsWith('CUT') ? '#ff4fd8' : '#ff2e4d' });
             flashFoe(ev.foe);
             addShake(ev.big ? 12 : 6);
             sfx(ev.big ? 'crit' : 'hit');
